@@ -17,7 +17,7 @@ export function newRun(question, webSearch) {
     endedAt: null,
     stages: Object.fromEntries(STAGES.map((s) => [s.key, { status: "pending", detail: "", start: null, end: null }])),
     log: [],
-    route: null, // planner's decision: "greeting" | "memory" | "search" | "unsafe" | "out_of_scope"
+    route: null, // planner's decision: "greeting" | "memory" | "search" | "unsafe"
     reasoning: null, // planner's explanation
     query: null, // planner's search query
     verifications: [],

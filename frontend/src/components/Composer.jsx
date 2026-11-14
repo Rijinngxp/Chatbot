@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import Icon from "./Icons.jsx";
 
-export default function Composer({ busy, onSend, onStop, webAvailable, memoryAvailable, placeholder, onAttach }) {
+export default function Composer({ busy, onSend, onStop, webAvailable, memoryAvailable, onAttach }) {
   const [text, setText] = useState("");
   const [web, setWeb] = useState(false); // on = search the web instead of your documents
   const [memory, setMemory] = useState(true); // on = recall from and save to Supermemory
@@ -22,7 +22,7 @@ export default function Composer({ busy, onSend, onStop, webAvailable, memoryAva
           ref={inputRef}
           value={text}
           rows={1}
-          placeholder={placeholder || "Ask a question about your documents or the web…"}
+          placeholder="Ask a question about your documents or the web…"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

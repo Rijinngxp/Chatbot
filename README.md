@@ -1,6 +1,6 @@
 # Multi-Agent RAG Chatbot
 
-A domain-specific assistant: set `DOMAIN` in `backend/.env` to `healthcare` (default), `technology`, or `general` (any topic). Profiles live in `backend/app/domains.py`.
+A general-purpose research assistant: it answers questions on any topic from your documents, the web, or its own knowledge, and remembers each user.
 
 Two ways to run it, sharing the same agents, RAG and memory code in `backend/app/`:
 
@@ -11,7 +11,6 @@ Two ways to run it, sharing the same agents, RAG and memory code in `backend/app
 
 ```
 unsafe:            Memory → Planner → blocked
-outside domain:    Memory → Planner → "I only cover <domain>"   (the Verifier declines it too if it slips through)
 greeting:          Memory → Planner → Synthesizer
 answer in memory:  Memory → Planner → Synthesizer          (no RAG / web / verifier)
 search, web off:   Memory → Planner → RAG search → Verifier (question + chunks) → Synthesizer
@@ -21,12 +20,11 @@ every answer:      → Memory save, in the background
 
 | Component | Implementation |
 |---|---|
-| Domain | `DOMAIN` picks a profile (role, scope, out-of-scope examples, answer rules, UI suggestions) that every agent prompt is built around |
 | UI | Streamlit (`streamlit_app.py`) or React (Vite) — chat, pipeline steps, **Web search** and **Memory** toggles, document upload, sources & verification |
-| Planner agent | Groq LLM: sees the recalled memories and decides unsafe / out of scope / greeting / memory (the answer is already remembered) / search, and writes a standalone search query |
+| Planner agent | Groq LLM: sees the recalled memories and decides unsafe / greeting / memory (the answer is already remembered) / search, and writes a standalone search query |
 | RAG tool | Semantic chunking → ChromaDB (dense `bge-small` vectors) + in-memory BM25 keyword index → RRF hybrid fusion → `bge-reranker-v2-m3` cross-encoder rerank |
 | Web search tool | Tavily — used instead of RAG when the UI **Web search** toggle is on |
-| Verifier agent | Groq reasoning LLM (`VERIFIER_REASONING_EFFORT`): checks the question (safety, domain) and every retrieved chunk (relevance, domain, freshness, sufficiency) and keeps only the relevant ones |
+| Verifier agent | Groq reasoning LLM (`VERIFIER_REASONING_EFFORT`): checks the question (safety) and every retrieved chunk (relevance, safety, freshness, sufficiency) and keeps only the relevant ones |
 | Synthesizer agent | Groq reasoning LLM (`SYNTHESIZER_REASONING_EFFORT`): thinks, then writes the final answer from the verified chunks (streamed) |
 | Long-term memory | [Supermemory](https://supermemory.ai): recalls facts about the user (profile + question-matched memories) before planning, saves each answered turn afterwards |
 
@@ -64,7 +62,7 @@ Or everything in Docker: `docker compose up -d --build` → http://localhost.
 
 1. Push the repo to GitHub.
 2. On [share.streamlit.io](https://share.streamlit.io) → **Create app** → this repo, branch `main`, main file `streamlit_app.py`.
-3. **Advanced settings**: Python **3.12**; paste your secrets in the format of `.streamlit/secrets.toml.example` (`GROQ_API_KEY`, `TAVILY_API_KEY`, `SUPERMEMORY_API_KEY`, `DOMAIN`, …). Secrets become environment variables, so any `.env` setting can be set there.
+3. **Advanced settings**: Python **3.12**; paste your secrets in the format of `.streamlit/secrets.toml.example` (`GROQ_API_KEY`, `TAVILY_API_KEY`, `SUPERMEMORY_API_KEY`, …). Secrets become environment variables, so any `.env` setting can be set there.
 4. Deploy and share the `https://<app>.streamlit.app` link.
 
 Notes: keep `RERANKER_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"` (~90 MB) on Streamlit Cloud, since the default reranker may exceed its RAM; uploaded documents are lost when the app restarts (the disk is not persistent); the app sleeps when idle, so the first visit loads the models again. Never commit `.streamlit/secrets.toml` (it is git-ignored).
@@ -73,19 +71,11 @@ Notes: keep `RERANKER_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"` (~90 MB) on Strea
 1. **Memory recall** (`backend/app/memory.py`): fetches what Supermemory remembers about this user — their profile, memories matching the question, and the user's own words from matching saved conversations — and gives it to the agents as "what you remember about the user". Bounded by `MEMORY_TIMEOUT`; if Supermemory is slow or down, the request continues without memory.
 2. **Planner** sees those memories and decides: unsafe → blocked; greeting → **Synthesizer**; **memory** — the remembered facts already answer it ("what's my name?") → straight to the **Synthesizer**, no RAG, web or verifier; or search, with a standalone query in which personal references are resolved from memory ("weather in my city" → "Kochi weather today").
 3. **Search**: the knowledge base (semantic chunks → ChromaDB + BM25 → RRF → reranker), or **Tavily** when the UI's Web search toggle is on.
-4. **Verifier** checks the question against the retrieved chunks: whether it is safe and in the domain, which chunks are relevant and in the domain, and whether they're enough. Only relevant chunks continue.
-5. **Synthesizer** thinks (`SYNTHESIZER_REASONING_EFFORT`), then writes the answer from those chunks, saying clearly what's missing if they weren't enough.
-6. **Memory save**: the question and answer are appended (in the background) to one Supermemory document per conversation; Supermemory extracts the facts worth keeping. Blocked and out-of-domain requests are never saved. The UI's **Memory** toggle turns recall and saving off for a message.
+4. **Verifier** checks the question against the retrieved chunks: whether it is safe, which chunks are relevant and safe, and whether they're enough. Only relevant chunks continue.
+5. **Synthesizer** thinks (`SYNTHESIZER_REASONING_EFFORT`), then writes the answer from those chunks, filling any gaps with well-established general knowledge.
+6. **Memory save**: the question and answer are appended (in the background) to one Supermemory document per conversation; Supermemory extracts the facts worth keeping. Blocked requests are never saved. The UI's **Memory** toggle turns recall and saving off for a message.
 
 The verifier can be turned off with `ENABLE_VERIFIER=false`; RAG with `ENABLE_RAG=false`; memory with `ENABLE_MEMORY=false` (it is also off when no `SUPERMEMORY_API_KEY` / `SUPERMEMORY_BASE_URL` is set).
-
-### Domain (healthcare / technology / general)
-With a restricted domain the assistant only handles that domain, in three layers:
-1. **Planner** routes off-topic requests to `out_of_scope` and replies "I only cover <domain>" with no search. Greetings and questions about the user themselves are always allowed; a mixed question is answered for its in-domain part only.
-2. **Verifier** checks the question against the domain (verdict `out_of_scope` → declined) and every retrieved document chunk or web result (`off_domain_sources` are dropped, e.g. an unrelated uploaded PDF).
-3. **Synthesizer** answers as the domain specialist and follows the domain's answer rules — for healthcare: general information not diagnosis, recommend a professional, emergency signs first, doses only from the sources; for technology: code blocks, versions, security risks.
-
-Add a domain by adding a `Domain(...)` entry to `DOMAINS` in `backend/app/domains.py`. `DOMAIN=general` restores the open, any-topic assistant.
 
 ### Memory and user identity
 Each user gets an anonymous id that scopes their memory to their own Supermemory namespace: in the React UI a UUID kept in the browser's `localStorage`, in the Streamlit app one per browser session. **New chat** starts a new conversation id. This is not authentication — anyone who knows an id can read or erase that memory — so put real login in front before exposing the app publicly. In the React UI, Settings → Memory has a **Forget me** button.

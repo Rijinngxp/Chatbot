@@ -30,7 +30,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
 
 from app import memory  # noqa: E402
 from app.config import get_settings  # noqa: E402
-from app.domains import active_domain  # noqa: E402
 from app.pipeline import run_pipeline  # noqa: E402
 from app.rag.loaders import SUPPORTED_EXTENSIONS, extract_text  # noqa: E402
 from app.rag.models import reranker  # noqa: E402
@@ -38,9 +37,15 @@ from app.rag.store import get_store  # noqa: E402
 from app.users import AuthError, create_account, login  # noqa: E402
 
 settings = get_settings()
-domain = active_domain()
+TITLE = "Research Assistant"
+SUGGESTIONS = (
+    "Summarize the key points of my uploaded documents",
+    "What are the health benefits of regular exercise?",
+    "Explain how large language models work",
+    "List any deadlines or dates mentioned in the files",
+)
 
-st.set_page_config(page_title=domain.title, page_icon="🩺" if domain.key == "healthcare" else "💬", layout="wide")
+st.set_page_config(page_title=TITLE, page_icon="💬", layout="wide")
 
 STAGE_LABELS = {
     "memory": "Memory", "planner": "Planner agent", "rag": "RAG search", "web": "Web search",
@@ -107,7 +112,7 @@ def auth_screen() -> None:
     """Shown until someone logs in. Each account has a permanent user id, so its memory persists across visits."""
     _, mid, _ = st.columns([1, 1.4, 1])
     with mid:
-        st.title(domain.title)
+        st.title(TITLE)
         st.caption("Log in or create an account. Your conversations are remembered only for your account.")
         tab_login, tab_signup = st.tabs(["Log in", "Create account"])
         with tab_login, st.form("login"):
@@ -141,7 +146,7 @@ warm_up()
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.title(domain.title)
+    st.title(TITLE)
     st.caption("Multi-agent RAG · Planner → Verifier → Synthesizer")
     c1, c2 = st.columns([3, 2])
     c1.caption(f"👤 {ss.user['email']}")
@@ -191,9 +196,6 @@ with st.sidebar:
     st.divider()
     models = {a: " · ".join(settings.agent_llm(a)) for a in ("planner", "verifier", "synthesizer")}
     st.caption("  \n".join(f"**{a}**: {m}" for a, m in models.items()))
-    if domain.restricted:
-        st.caption(f"Answers {domain.name} questions only. General information, not professional advice."
-                   if domain.key == "healthcare" else f"Answers {domain.name} questions only.")
 
 
 # ---------------------------------------------------------------- chat
@@ -210,13 +212,13 @@ def show_details(sources: list[dict], steps: list[str]) -> None:
 
 
 # Read the input first so the welcome screen disappears as soon as the first question is sent.
-prompt = st.chat_input(f"Ask a {domain.name} question…" if domain.restricted else "Ask a question…")
+prompt = st.chat_input("Ask a question…")
 prompt = prompt or ss.pop("pending", None)
 
 if not ss.messages and not prompt:
-    st.header(f"Ask me a {domain.name} question" if domain.restricted else "What would you like to research?")
+    st.header("What would you like to research?")
     cols = st.columns(2)
-    for i, suggestion in enumerate(domain.suggestions):
+    for i, suggestion in enumerate(SUGGESTIONS):
         if cols[i % 2].button(suggestion, use_container_width=True):
             ss.pending = suggestion
             st.rerun()

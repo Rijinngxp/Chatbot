@@ -35,7 +35,6 @@ class Source(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     blocked: bool = False
-    out_of_scope: bool = False  # declined because the question is outside the configured DOMAIN
     sources: list[Source] = []
     verification: dict[str, Any] | None = None
     stages: list[dict[str, Any]] = []
