@@ -1,0 +1,13 @@
+# Streamlit Community Cloud installs this file (the React + FastAPI stack uses backend/requirements.txt).
+streamlit>=1.40
+groq
+openai
+tavily-python
+chromadb
+py-rust-stemmers
+fastembed
+pypdf
+python-dotenv
+pydantic-settings
+supermemory>=5,<6
+fastapi

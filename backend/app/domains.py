@@ -61,8 +61,9 @@ DOMAINS: dict[str, Domain] = {
             "- If the message mentions possible emergency signs (chest pain, trouble breathing, signs of stroke, severe\n"
             "  bleeding, loss of consciousness, thoughts of suicide or self-harm), start by telling them to contact local\n"
             "  emergency services or a crisis line right away.\n"
-            "- Only give doses, drug interactions, test values or treatment steps that the sources state — never estimate\n"
-            "  or fill them in yourself.\n"
+            "- Doses, drug interactions and test values: give standard, well-established information (e.g. usual adult\n"
+            "  ranges as listed on the label), never a personalised dose, and add that a pharmacist or doctor should\n"
+            "  confirm it for their situation.\n"
             "- Use plain language and briefly explain medical terms."
         ),
         suggestions=(
