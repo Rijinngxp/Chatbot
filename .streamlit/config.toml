@@ -2,4 +2,9 @@
 maxUploadSize = 25   # MB, matches MAX_UPLOAD_MB
 
 [theme]
+# Same palette as the React frontend (frontend/src/styles.css)
 base = "light"
+primaryColor = "#2563eb"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f8f9fb"
+textColor = "#0f172a"
