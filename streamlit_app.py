@@ -39,13 +39,177 @@ from app.users import AuthError, create_account, login  # noqa: E402
 settings = get_settings()
 TITLE = "Research Assistant"
 SUGGESTIONS = (
-    "Summarize the key points of my uploaded documents",
-    "What are the health benefits of regular exercise?",
-    "Explain how large language models work",
-    "List any deadlines or dates mentioned in the files",
+    ("Summarize my documents", "Summarize the key points of my uploaded documents"),
+    ("Find a policy", "What does the refund policy say?"),
+    ("Spot deadlines", "List any deadlines or dates mentioned in the files"),
+    ("Explain a process", "Explain the main process described in my documents step by step"),
 )
 
 st.set_page_config(page_title=TITLE, page_icon="💬", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    :root {
+        --ra-bg: #ffffff;
+        --ra-sidebar: #f8f9fb;
+        --ra-border: #e6e8ec;
+        --ra-border-strong: #d3d7de;
+        --ra-text: #0f172a;
+        --ra-muted: #64748b;
+        --ra-soft: #f1f3f6;
+        --ra-primary: #2563eb;
+        --ra-primary-soft: #eff4ff;
+    }
+    [data-testid="stAppViewContainer"] { background: var(--ra-bg); }
+    [data-testid="stSidebar"] {
+        background: var(--ra-sidebar);
+        border-right: 1px solid var(--ra-border);
+    }
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+        gap: 0.65rem;
+    }
+    [data-testid="stSidebar"] hr {
+        border-color: var(--ra-border);
+        margin: 0.75rem 0;
+    }
+    [data-testid="stMainBlockContainer"] {
+        max-width: 980px;
+        padding-top: 1.25rem;
+        padding-bottom: 5.5rem;
+    }
+    [data-testid="stChatInput"] {
+        border-radius: 14px;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+    }
+    [data-testid="stChatMessage"] {
+        border-radius: 14px;
+        padding: 0.25rem 0.75rem;
+    }
+    [data-testid="stChatMessage"]:hover {
+        background: #fafbfc;
+    }
+    .ra-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 0.6rem;
+    }
+    .ra-brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        background: #0f172a;
+        color: #ffffff;
+        font-size: 16px;
+    }
+    .ra-brand-name {
+        color: var(--ra-text);
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .ra-brand-sub {
+        color: var(--ra-muted);
+        font-size: 12px;
+        margin-top: 2px;
+    }
+    .ra-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        margin-bottom: 0.25rem;
+        border-bottom: 1px solid var(--ra-border);
+        padding-bottom: 0.55rem;
+    }
+    .ra-topbar h1 {
+        font-size: 21px;
+        margin: 0;
+        letter-spacing: -0.02em;
+    }
+    .ra-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #15803d;
+        background: #effaf3;
+        border: 1px solid #b7e4c7;
+        border-radius: 999px;
+        font-size: 12px;
+        padding: 3px 9px;
+    }
+    .ra-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #15803d;
+    }
+    .ra-welcome {
+        max-width: 720px;
+        margin: 12vh auto 0;
+        text-align: center;
+    }
+    .ra-welcome h2 {
+        margin: 0.8rem 0 0.35rem;
+        font-size: 30px;
+        letter-spacing: -0.035em;
+    }
+    .ra-welcome p {
+        color: var(--ra-muted);
+        margin: 0 auto 1.4rem;
+        max-width: 560px;
+    }
+    .ra-section {
+        color: var(--ra-muted);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 0.85rem 0 0.4rem;
+    }
+    .ra-account {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 0.8rem;
+        padding: 10px 8px 2px;
+        border-top: 1px solid var(--ra-border);
+    }
+    .ra-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #0f172a;
+        color: white;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+    .ra-account-text {
+        min-width: 0;
+        flex: 1;
+    }
+    .ra-account-email {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--ra-text);
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    .ra-account-sub {
+        color: var(--ra-muted);
+        font-size: 11px;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 STAGE_LABELS = {
     "memory": "Memory", "planner": "Planner agent", "rag": "RAG search", "web": "Web search",
@@ -105,6 +269,9 @@ ss.setdefault("user", None)            # {"email", "user_id"} once logged in
 ss.setdefault("messages", [])          # {"role", "content", "sources", "steps"}
 ss.setdefault("conversation_id", uuid.uuid4().hex)
 ss.setdefault("ingested", set())       # uploader file ids already indexed
+ss.setdefault("sidebar_tab", "Documents")
+ss.setdefault("web_search", False)
+ss.setdefault("use_memory", True)
 
 
 # ---------------------------------------------------------------- login / create account
@@ -146,63 +313,122 @@ warm_up()
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.title(TITLE)
-    st.caption("Multi-agent RAG · Planner → Verifier → Synthesizer")
-    c1, c2 = st.columns([3, 2])
-    c1.caption(f"👤 {ss.user['email']}")
-    if c2.button("Log out", use_container_width=True):
-        for key in ("user", "messages", "conversation_id", "pending"):
+    st.markdown(
+        '<div class="ra-brand"><div class="ra-brand-mark">✦</div>'
+        '<div><div class="ra-brand-name">Agentic RAG</div>'
+        '<div class="ra-brand-sub">Multi-agent research</div></div></div>',
+        unsafe_allow_html=True,
+    )
+    ss.sidebar_tab = st.radio(
+        "Sidebar view",
+        ("Documents", "Pipeline", "Settings"),
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+
+    if ss.sidebar_tab == "Documents":
+        st.markdown('<div class="ra-section">Knowledge base</div>', unsafe_allow_html=True)
+        if settings.enable_rag:
+            files = st.file_uploader(
+                "Upload documents",
+                type=[e.lstrip(".") for e in sorted(SUPPORTED_EXTENSIONS)],
+                accept_multiple_files=True,
+                help="Upload PDFs, text, Markdown, CSV, JSON or HTML files.",
+            )
+            for f in files or []:
+                if f.file_id in ss.ingested:
+                    continue
+                with st.status(f"Indexing {f.name}", expanded=True) as box:
+                    def progress(stage, status, detail="", value=None, _box=box):
+                        if status != "running":
+                            _box.write(f"{STATUS_ICONS.get(status, '•')} **{stage.replace('_', ' ')}** · {detail}")
+                    try:
+                        text = extract_text(f.name, f.getvalue(), progress)
+                        doc = get_store().add_document(text, f.name, progress)
+                        box.update(label=f"{f.name}: {doc['chunks']} chunks indexed", state="complete", expanded=False)
+                        ss.ingested.add(f.file_id)
+                    except Exception as exc:
+                        box.update(label=f"{f.name}: {exc}", state="error")
+
+            documents = get_store().list_documents()
+            if documents:
+                st.markdown('<div class="ra-section">Indexed documents</div>', unsafe_allow_html=True)
+                for doc in documents:
+                    c1, c2 = st.columns([5, 1])
+                    c1.caption(f"📄 {doc['filename']}\n\n{doc['chunks']} chunks")
+                    if c2.button("🗑", key=f"del-{doc['doc_id']}", help="Delete this document"):
+                        get_store().delete_document(doc["doc_id"])
+                        st.rerun()
+            else:
+                st.caption("No documents indexed yet.")
+        else:
+            st.info("RAG is disabled in the backend configuration.")
+
+    elif ss.sidebar_tab == "Pipeline":
+        st.markdown('<div class="ra-section">Latest run</div>', unsafe_allow_html=True)
+        assistants = [m for m in ss.messages if m["role"] == "assistant"]
+        if assistants:
+            latest = assistants[-1]
+            st.caption("**Question**")
+            previous_user = next(
+                (m["content"] for m in reversed(ss.messages) if m["role"] == "user"),
+                "No question",
+            )
+            st.write(previous_user)
+            if latest.get("steps"):
+                for line in latest["steps"]:
+                    st.markdown(line)
+            else:
+                st.caption("The pipeline details will appear after the next run.")
+        else:
+            st.caption("Send a question to inspect the agent pipeline.")
+
+    else:
+        st.markdown('<div class="ra-section">Chat settings</div>', unsafe_allow_html=True)
+        memory_on = st.toggle(
+            "🔖 Long-term memory",
+            value=ss.use_memory,
+            disabled=not settings.memory_available,
+            help="Recall and save facts for this account.",
+        )
+        web_on = st.toggle(
+            "🌐 Web search",
+            value=ss.web_search,
+            disabled=not settings.web_search_available,
+            help="Search the web instead of your documents.",
+        )
+        ss.web_search = web_on
+        ss.use_memory = memory_on
+
+        st.markdown('<div class="ra-section">Models</div>', unsafe_allow_html=True)
+        for agent_name in ("planner", "verifier", "synthesizer"):
+            model_name = " · ".join(settings.agent_llm(agent_name))
+            st.caption(f"**{agent_name.title()}**: {model_name}")
+
+    st.markdown(
+        f'<div class="ra-account"><div class="ra-avatar">{ss.user["email"][0].upper()}</div>'
+        f'<div class="ra-account-text"><span class="ra-account-email">{ss.user["email"]}</span>'
+        '<span class="ra-account-sub">Signed in</span></div></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button("Log out", use_container_width=True):
+        for key in ("user", "messages", "conversation_id", "pending", "ingested", "sidebar_tab", "web_search", "use_memory"):
             ss.pop(key, None)
         st.rerun()
 
-    web_on = st.toggle("🌐 Web search", value=False, disabled=not settings.web_search_available,
-                       help="Search the web (Tavily) instead of your documents")
-    memory_on = st.toggle("🔖 Memory", value=True, disabled=not settings.memory_available,
-                          help="Recall what it knows about you and remember this chat (Supermemory)")
-
-    if st.button("➕ New chat", use_container_width=True):
-        ss.messages, ss.conversation_id = [], uuid.uuid4().hex
-        st.rerun()
-
-    if settings.enable_rag:
-        st.divider()
-        st.subheader("Documents")
-        files = st.file_uploader(
-            "Upload", type=[e.lstrip(".") for e in sorted(SUPPORTED_EXTENSIONS)],
-            accept_multiple_files=True, label_visibility="collapsed",
-        )
-        for f in files or []:
-            if f.file_id in ss.ingested:
-                continue
-            with st.status(f"Indexing {f.name}", expanded=True) as box:
-                def progress(stage, status, detail="", value=None, _box=box):
-                    if status != "running":
-                        _box.write(f"{STATUS_ICONS.get(status, '•')} **{stage.replace('_', ' ')}** · {detail}")
-                try:
-                    text = extract_text(f.name, f.getvalue(), progress)
-                    doc = get_store().add_document(text, f.name, progress)
-                    box.update(label=f"{f.name}: {doc['chunks']} chunks indexed", state="complete", expanded=False)
-                except Exception as exc:
-                    box.update(label=f"{f.name}: {exc}", state="error")
-            ss.ingested.add(f.file_id)
-
-        for doc in get_store().list_documents():
-            c1, c2 = st.columns([5, 1])
-            c1.caption(f"📄 {doc['filename']} · {doc['chunks']} chunks")
-            if c2.button("🗑", key=f"del-{doc['doc_id']}", help="Delete this document"):
-                get_store().delete_document(doc["doc_id"])
-                st.rerun()
-
-    st.divider()
-    models = {a: " · ".join(settings.agent_llm(a)) for a in ("planner", "verifier", "synthesizer")}
-    st.caption("  \n".join(f"**{a}**: {m}" for a, m in models.items()))
-
 
 # ---------------------------------------------------------------- chat
-def show_details(sources: list[dict], steps: list[str]) -> None:
+def show_details(sources: list[dict], steps: list[str], verification: dict | None = None) -> None:
     if steps:
         with st.expander("Pipeline"):
             st.markdown("  \n".join(steps))
+    if verification:
+        with st.expander("Verification"):
+            st.caption(verification.get("reasoning") or "Verification completed")
+            if verification.get("verdict"):
+                st.caption(f"Verdict: {verification['verdict']}")
+            if verification.get("relevant_sources") is not None:
+                st.caption(f"Relevant sources: {len(verification['relevant_sources'])}")
     if sources:
         with st.expander(f"Sources ({len(sources)})"):
             for s in sources:
@@ -211,15 +437,33 @@ def show_details(sources: list[dict], steps: list[str]) -> None:
                 st.caption(s["content"][:400] + ("…" if len(s["content"]) > 400 else ""))
 
 
+top_left, top_right = st.columns([5, 1])
+with top_left:
+    st.markdown(
+        '<div class="ra-topbar"><h1>Research Assistant</h1>'
+        '<span class="ra-status"><span class="ra-status-dot"></span>Connected</span></div>',
+        unsafe_allow_html=True,
+    )
+with top_right:
+    if st.button("＋ New chat", use_container_width=True, disabled=not ss.messages):
+        ss.messages, ss.conversation_id = [], uuid.uuid4().hex
+        ss.sidebar_tab = "Documents"
+        st.rerun()
+
 # Read the input first so the welcome screen disappears as soon as the first question is sent.
-prompt = st.chat_input("Ask a question…")
+prompt = st.chat_input("Ask anything…")
 prompt = prompt or ss.pop("pending", None)
 
 if not ss.messages and not prompt:
-    st.header("What would you like to research?")
+    st.markdown(
+        '<div class="ra-welcome"><div style="font-size:24px">✦</div>'
+        '<h2>How can I help you today?</h2>'
+        '<p>Ask about your documents, or turn on Web search for up-to-date answers from the internet.</p></div>',
+        unsafe_allow_html=True,
+    )
     cols = st.columns(2)
-    for i, suggestion in enumerate(SUGGESTIONS):
-        if cols[i % 2].button(suggestion, use_container_width=True):
+    for i, (title, suggestion) in enumerate(SUGGESTIONS):
+        if cols[i % 2].button(f"{title}\n\n{suggestion}", use_container_width=True):
             ss.pending = suggestion
             st.rerun()
 
@@ -227,7 +471,7 @@ for m in ss.messages:
     with st.chat_message(m["role"]):
         st.markdown(m["content"])
         if m["role"] == "assistant":
-            show_details(m.get("sources", []), m.get("steps", []))
+            show_details(m.get("sources", []), m.get("steps", []), m.get("verification"))
 
 if prompt:
     history = [{"role": m["role"], "content": m["content"]} for m in ss.messages][-20:]
@@ -239,7 +483,15 @@ if prompt:
         status = st.status("Thinking…", expanded=False)
         answer_box = st.empty()
         answer, sources, steps = "", [], []
-        agen = run_pipeline(prompt, history, web_on, ss.user["user_id"], ss.conversation_id, memory_on)
+        verification = None
+        agen = run_pipeline(
+            prompt,
+            history,
+            ss.web_search,
+            ss.user["user_id"],
+            ss.conversation_id,
+            ss.use_memory,
+        )
         for event in iterate(agen):
             kind = event["type"]
             if kind == "stage":
@@ -252,6 +504,8 @@ if prompt:
                     status.write(line)
             elif kind == "sources":
                 sources = event["sources"]
+            elif kind == "verification":
+                verification = event["result"]
             elif kind == "token":
                 answer += event["content"]
                 answer_box.markdown(strip_citations(answer) + "▌")
@@ -263,6 +517,12 @@ if prompt:
         answer = strip_citations(answer)
         answer_box.markdown(answer)
         status.update(label="Done", state="complete")
-        show_details(sources, steps)
+        show_details(sources, steps, verification)
 
-    ss.messages.append({"role": "assistant", "content": answer, "sources": sources, "steps": steps})
+    ss.messages.append({
+        "role": "assistant",
+        "content": answer,
+        "sources": sources,
+        "steps": steps,
+        "verification": verification,
+    })
