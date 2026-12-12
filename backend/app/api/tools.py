@@ -1,11 +1,12 @@
 """Call the research agent's tools directly — useful for debugging retrieval quality."""
 from fastapi import APIRouter, HTTPException
 
+from ..auth import require_login
 from ..config import get_settings
 from ..schemas import SearchRequest, SearchResponse
 from ..tools import rag_tool, web_search_tool
 
-router = APIRouter(prefix="/api/tools", tags=["tools"])
+router = APIRouter(prefix="/api/tools", tags=["tools"], dependencies=[require_login])
 
 
 @router.post("/rag", response_model=SearchResponse, summary="Hybrid search + rerank over the knowledge base")

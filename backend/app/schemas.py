@@ -73,3 +73,17 @@ class ForgetResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: Literal["ok"]
     documents: int | None = None
+
+
+class AuthRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class UserInfo(BaseModel):
+    email: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: UserInfo

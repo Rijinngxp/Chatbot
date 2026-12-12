@@ -1,3 +1,3 @@
-from . import chat, documents, memory, system, tools
+from . import auth, chat, documents, memory, system, tools
 
-routers = [system.router, chat.router, documents.router, memory.router, tools.router]
+routers = [system.router, auth.router, chat.router, documents.router, memory.router, tools.router]

@@ -6,13 +6,14 @@ import time
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
+from ..auth import require_login
 from ..config import get_settings
 from ..rag.loaders import check_supported, extract_text
 from ..rag.progress import Progress, no_progress
 from ..rag.store import get_store
 from ..schemas import DocumentInfo
 
-router = APIRouter(prefix="/api/documents", tags=["documents"])
+router = APIRouter(prefix="/api/documents", tags=["documents"], dependencies=[require_login])
 log = logging.getLogger("chatbot")
 _ingest_tasks: set[asyncio.Task] = set()  # strong refs so an ingestion survives a browser disconnect
 

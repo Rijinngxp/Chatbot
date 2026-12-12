@@ -1,16 +1,16 @@
 import { useRef, useState } from "react";
 import Icon from "./Icons.jsx";
 
-export default function Composer({ busy, onSend, onStop, webAvailable, memoryAvailable, onAttach }) {
+// Message box: the text, a Web search switch and the send button. Other options live in Settings.
+export default function Composer({ busy, onSend, onStop, webAvailable }) {
   const [text, setText] = useState("");
   const [web, setWeb] = useState(false); // on = search the web instead of your documents
-  const [memory, setMemory] = useState(true); // on = recall from and save to Supermemory
-  const fileRef = useRef(null);
   const inputRef = useRef(null);
+  const webOn = web && webAvailable;
 
   const submit = () => {
     if (!text.trim() || busy) return;
-    onSend(text.trim(), web && webAvailable, memory && memoryAvailable);
+    onSend(text.trim(), webOn);
     setText("");
     inputRef.current?.focus();
   };
@@ -22,7 +22,8 @@ export default function Composer({ busy, onSend, onStop, webAvailable, memoryAva
           ref={inputRef}
           value={text}
           rows={1}
-          placeholder="Ask a question about your documents or the web…"
+          placeholder="Ask anything…"
+          aria-label="Message"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -32,60 +33,38 @@ export default function Composer({ busy, onSend, onStop, webAvailable, memoryAva
           }}
         />
         <div className="composer-bar">
-          <div className="composer-left">
-            <button
-              type="button"
-              className={`toggle ${web && webAvailable ? "on" : ""}`}
-              disabled={!webAvailable}
-              aria-pressed={web && webAvailable}
-              title={webAvailable ? "Search the web (Tavily) instead of your documents" : "Web search is disabled (ENABLE_WEB_SEARCH / TAVILY_API_KEY)"}
-              onClick={() => setWeb((v) => !v)}
-            >
-              <Icon name="globe" size={14} /> Web search
-            </button>
-            <button
-              type="button"
-              className={`toggle ${memory && memoryAvailable ? "on" : ""}`}
-              disabled={!memoryAvailable}
-              aria-pressed={memory && memoryAvailable}
-              title={
-                !memoryAvailable
-                  ? "Memory is disabled (ENABLE_MEMORY / SUPERMEMORY_API_KEY)"
-                  : memory
-                    ? "Memory on: recalls what it knows about you and remembers this chat (Supermemory)"
-                    : "Memory off: nothing is recalled or saved for your messages"
-              }
-              onClick={() => setMemory((v) => !v)}
-            >
-              <Icon name="bookmark" size={14} /> Memory
-            </button>
-            <button type="button" className="icon-btn" title="Upload documents" onClick={() => fileRef.current?.click()}>
-              <Icon name="paperclip" size={15} />
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              hidden
-              accept=".pdf,.txt,.md,.markdown,.csv,.json,.html"
-              onChange={(e) => {
-                if (e.target.files.length) onAttach(e.target.files);
-                e.target.value = "";
-              }}
-            />
-          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={webOn}
+            className={`web-switch ${webOn ? "on" : ""}`}
+            disabled={!webAvailable}
+            title={webAvailable ? "Search the web instead of your documents" : "Web search is disabled (ENABLE_WEB_SEARCH / TAVILY_API_KEY)"}
+            onClick={() => setWeb((v) => !v)}
+          >
+            <Icon name="globe" size={15} />
+            <span>Web search</span>
+            <span className="switch" aria-hidden="true"><span className="knob" /></span>
+          </button>
+
           {busy ? (
-            <button type="button" className="send stop" onClick={onStop} title="Stop">
-              <Icon name="stop" size={14} />
+            <button type="button" className="send stop" onClick={onStop} title="Stop generating" aria-label="Stop generating">
+              <Icon name="stop" size={13} />
             </button>
           ) : (
-            <button type="button" className="send" onClick={submit} disabled={!text.trim()} title="Send (Enter)">
-              <Icon name="send" size={16} strokeWidth={2.5} />
+            <button type="button" className="send" onClick={submit} disabled={!text.trim()} title="Send" aria-label="Send">
+              <Icon name="send" size={16} strokeWidth={2.4} />
             </button>
           )}
         </div>
       </div>
-      <div className="composer-hint">Enter to send · Shift + Enter for a new line</div>
+      <div className="composer-hint">
+        <span className={`mode ${webOn ? "web" : ""}`}>
+          <Icon name={webOn ? "globe" : "database"} size={12} />
+          {webOn ? "Searching the web" : "Searching your documents"}
+        </span>
+        <span>Enter to send · Shift + Enter for a new line</span>
+      </div>
     </div>
   );
 }

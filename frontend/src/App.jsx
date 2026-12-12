@@ -1,33 +1,96 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteDocument, getConfig, listDocuments, newId, streamChat, uploadDocumentStream } from "./api.js";
+import {
+  deleteDocument,
+  getConfig,
+  getMe,
+  listDocuments,
+  logOut,
+  newId,
+  setUnauthorizedHandler,
+  streamChat,
+  uploadDocumentStream,
+} from "./api.js";
 import { applyEvent, finishRun, newRun } from "./pipeline.js";
 import { applyIngestEvent, failIngestJob, newIngestJob } from "./ingest.js";
 import Sidebar from "./components/Sidebar.jsx";
 import ChatMessage from "./components/ChatMessage.jsx";
 import Composer from "./components/Composer.jsx";
 import Icon from "./components/Icons.jsx";
+import LoginScreen from "./components/LoginScreen.jsx";
 
 const SUGGESTIONS = [
-  "Summarize the key points of my uploaded documents",
-  "What does the refund policy say?",
-  "Compare the latest news on this topic with my documents",
-  "List any deadlines or dates mentioned in the files",
+  { icon: "file", title: "Summarize my documents", text: "Summarize the key points of my uploaded documents" },
+  { icon: "search", title: "Find a policy", text: "What does the refund policy say?" },
+  { icon: "clock", title: "Spot deadlines", text: "List any deadlines or dates mentioned in the files" },
+  { icon: "layers", title: "Explain a process", text: "Explain the main process described in my documents step by step" },
 ];
+
+const MEMORY_KEY = "chatbot.useMemory";
+
+/** The "use long-term memory" preference, remembered in this browser. */
+function useMemoryPreference() {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(MEMORY_KEY) !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const update = (value) => {
+    setOn(value);
+    try {
+      localStorage.setItem(MEMORY_KEY, String(value));
+    } catch {
+      /* storage blocked: the setting lasts for this page load */
+    }
+  };
+  return [on, update];
+}
 
 export default function App() {
   const [config, setConfig] = useState(null);
+  const [auth, setAuth] = useState({ status: "checking", user: null }); // checking | anon | authed
+
+  useEffect(() => {
+    getConfig().then(setConfig).catch(() => setConfig({ error: true }));
+    // A 401 from any API call (session expired or logged out elsewhere) returns to the login screen.
+    setUnauthorizedHandler(() => setAuth({ status: "anon", user: null }));
+  }, []);
+
+  useEffect(() => {
+    if (!config) return;
+    if (config.error || config.auth === false) {
+      setAuth({ status: "authed", user: null }); // offline (workspace shows it) or login disabled
+      return;
+    }
+    getMe().then((user) => setAuth(user ? { status: "authed", user } : { status: "anon", user: null }));
+  }, [config]);
+
+  const logout = async () => {
+    await logOut().catch(() => {}); // even if the server is unreachable, forget the session locally
+    setAuth({ status: "anon", user: null });
+  };
+
+  if (!config || auth.status === "checking") {
+    return <div className="boot"><span className="spinner" /></div>;
+  }
+  if (auth.status === "anon") {
+    return <LoginScreen onLoggedIn={(user) => setAuth({ status: "authed", user })} />;
+  }
+  // key: a fresh workspace per account, so one user's chat never shows for the next.
+  return <Workspace key={auth.user?.email || "guest"} config={config} user={auth.user} onLogout={logout} />;
+}
+
+function Workspace({ config, user, onLogout }) {
   const [messages, setMessages] = useState([]);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState("documents");
   const [selectedRun, setSelectedRun] = useState(null); // index of the assistant message shown in the Pipeline tab
   const [conversationId, setConversationId] = useState(newId); // groups this chat's turns in long-term memory
   const docs = useDocuments(config);
+  const [memoryOn, setMemoryOn] = useMemoryPreference();
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
-
-  useEffect(() => {
-    getConfig().then(setConfig).catch(() => setConfig({ error: true }));
-  }, []);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -37,7 +100,8 @@ export default function App() {
   const updateMessage = (index, fn) =>
     setMessages((msgs) => msgs.map((m, i) => (i === index ? fn(m) : m)));
 
-  const send = async (text, webSearch, useMemory = true) => {
+  const send = async (text, webSearch) => {
+    const useMemory = memoryOn && !!config?.memory;
     if (!text.trim() || busy) return;
     const history = messages
       .filter((m) => m.content && !m.error)
@@ -100,41 +164,40 @@ export default function App() {
         docs={docs}
         run={run}
         busy={busy}
+        memoryOn={memoryOn}
+        onMemoryChange={setMemoryOn}
+        user={user}
+        onLogout={() => {
+          abortRef.current?.abort();
+          onLogout();
+        }}
       />
 
       <main className="main">
         <header className="topbar">
           <div className="topbar-title">
             <h1>Research Assistant</h1>
-            <span className="topbar-sub">
-              {docs.items.length} document{docs.items.length === 1 ? "" : "s"} indexed
-              {config?.models && <> · {config.models.synthesizer}</>}
-            </span>
+            <ConnectionStatus config={config} />
           </div>
-          <div className="topbar-actions">
-            {config && !config.error && !config.groq_configured && (
-              <span className="pill pill-warn"><Icon name="alert" size={13} /> GROQ_API_KEY missing</span>
-            )}
-            {config?.error && <span className="pill pill-error"><Icon name="alert" size={13} /> Backend offline</span>}
-            <button className="btn btn-ghost" onClick={newChat} disabled={messages.length === 0}>
-              <Icon name="plus" size={15} /> New chat
-            </button>
-          </div>
+          <button className="btn btn-ghost" onClick={newChat} disabled={messages.length === 0}>
+            <Icon name="plus" size={15} /> New chat
+          </button>
         </header>
 
         <div className="thread" ref={scrollRef}>
           {messages.length === 0 ? (
             <div className="welcome">
-              <div className="welcome-mark"><Icon name="sparkles" size={22} /></div>
-              <h2>What would you like to research?</h2>
-              <p>
-                Answers are drafted from your documents and the web, checked by a verifier agent, then written up
-                by a synthesizer agent. Watch every step live in the Pipeline panel.
-              </p>
+              <div className="welcome-mark"><Icon name="sparkles" size={20} /></div>
+              <h2>How can I help you today?</h2>
+              <p>Ask about your documents, or turn on Web search for up-to-date answers from the internet.</p>
               <div className="suggestions">
                 {SUGGESTIONS.map((s) => (
-                  <button key={s} className="suggestion" onClick={() => send(s, false)}>
-                    {s}
+                  <button key={s.title} className="suggestion" onClick={() => send(s.text, false)}>
+                    <span className="suggestion-icon"><Icon name={s.icon} size={15} /></span>
+                    <span className="suggestion-text">
+                      <strong>{s.title}</strong>
+                      <span>{s.text}</span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -157,15 +220,17 @@ export default function App() {
           onSend={send}
           onStop={() => abortRef.current?.abort()}
           webAvailable={!!config?.web_search}
-          memoryAvailable={!!config?.memory}
-          onAttach={(files) => {
-            setTab("documents"); // show the live ingestion pipeline
-            docs.upload(files);
-          }}
         />
       </main>
     </div>
   );
+}
+
+function ConnectionStatus({ config }) {
+  if (!config) return <span className="status"><span className="dot" /> Connecting…</span>;
+  if (config.error) return <span className="status bad"><span className="dot" /> Backend offline</span>;
+  if (!config.groq_configured) return <span className="status warn"><span className="dot" /> GROQ_API_KEY missing</span>;
+  return <span className="status good"><span className="dot" /> Connected</span>;
 }
 
 function useDocuments(config) {

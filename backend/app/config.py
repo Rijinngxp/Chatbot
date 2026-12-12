@@ -100,6 +100,10 @@ class Settings(BaseSettings):
     memory_min_similarity: float = 0.5          # question-matched memories below this are ignored
     memory_timeout: float = 4.0                 # seconds; recall is skipped if Supermemory is slower
 
+    # --- Login (React app; accounts are shared with the Streamlit app) ---
+    enable_auth: bool = True                    # false = no login, anyone with the URL can use the API
+    session_days: int = 7                       # how long a login lasts before asking again
+
     # --- Server (uvicorn) ---
     host: str = "127.0.0.1"
     port: int = 8000
